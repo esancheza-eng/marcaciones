@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Timbradas Mobile — ElhyAi</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f5f0e8;
+    --surface: #ede8df;
+    --card: #faf7f2;
+    --border: #d6cfc3;
+    --accent: #00d4aa;
+    --accent2: #3b82f6;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #2c2a26;
+    --muted: #7a7268;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo-badge {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    letter-spacing: 1px;
+  }
+  header h1 { font-size: 17px; font-weight: 600; }
+  header span.sub { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  /* UPLOAD ZONE */
+  #upload-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 61px);
+    padding: 40px 20px;
+    text-align: center;
+    gap: 20px;
+  }
+  .drop-box {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 60px 40px;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    max-width: 480px;
+    width: 100%;
+    background: var(--card);
+  }
+  .drop-box:hover, .drop-box.over {
+    border-color: var(--accent);
+    background: rgba(0,212,170,0.06);
+  }
+  .drop-icon { font-size: 52px; margin-bottom: 16px; }
+  .drop-box h2 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+  .drop-box p { color: var(--muted); font-size: 14px; }
+  .btn-upload {
+    display: inline-block;
+    margin-top: 20px;
+    background: var(--accent);
+    color: #000;
+    font-weight: 600;
+    padding: 10px 28px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    border: none;
+    transition: opacity .2s;
+  }
+  .btn-upload:hover { opacity: .85; }
+  #file-input { display: none; }
+
+  /* DASHBOARD */
+  #dashboard { display: none; }
+
+  /* KPI BAR */
+  .kpi-bar {
+    display: flex;
+    gap: 12px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 20px;
+    min-width: 150px;
+    flex-shrink: 0;
+  }
+  .kpi .val { font-size: 26px; font-weight: 700; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+  .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .5px; }
+
+  /* FILTERS */
+  .filters {
+    display: flex;
+    gap: 10px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-group label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .filter-group select, .filter-group input {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 13px;
+    outline: none;
+    min-width: 180px;
+    font-family: 'Inter', sans-serif;
+  }
+  .filter-group select:focus, .filter-group input:focus { border-color: var(--accent); }
+  .btn-reset {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 7px;
+    padding: 7px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .2s;
+    align-self: flex-end;
+  }
+  .btn-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* BODY SPLIT */
+  .body-split {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    height: calc(100vh - 61px - 80px - 68px - 1px);
+    min-height: 500px;
+  }
+
+  /* MAP */
+  #map {
+    width: 100%;
+    height: 100%;
+    background: #0d1117;
+  }
+
+  /* TABLE PANEL */
+  .table-panel {
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .table-panel-header {
+    padding: 12px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .count-badge {
+    background: var(--accent);
+    color: #000;
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .table-scroll { overflow-y: auto; flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead { position: sticky; top: 0; background: var(--card); z-index: 5; }
+  thead th {
+    padding: 9px 12px;
+    text-align: left;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr {
+    border-bottom: 1px solid rgba(48,54,61,0.5);
+    transition: background .15s;
+    cursor: pointer;
+  }
+  tbody tr:hover { background: rgba(0,212,170,0.06); }
+  tbody tr.active-row { background: rgba(0,212,170,0.12); }
+  tbody td { padding: 9px 12px; vertical-align: top; }
+  td.name-cell { font-weight: 500; color: var(--text); max-width: 160px; }
+  td.name-cell .emp-code { font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono'; margin-top: 1px; }
+  td.time-cell { font-family: 'JetBrains Mono', monospace; color: var(--accent); font-size: 11px; }
+  td.coord-cell { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); }
+  .razon-badge {
+    display: inline-block;
+    background: rgba(59,130,246,0.15);
+    color: var(--accent2);
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 10px;
+    font-weight: 500;
+  }
+  .razon-badge.salida { background: rgba(239,68,68,0.15); color: var(--danger); }
+  .razon-badge.ingreso { background: rgba(0,212,170,0.15); color: var(--accent); }
+
+  /* LEAFLET CUSTOM */
+  .custom-marker {
+    background: var(--accent);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    width: 14px;
+    height: 14px;
+    box-shadow: 0 0 8px rgba(0,212,170,0.7);
+  }
+  .leaflet-popup-content-wrapper {
+    background: #faf7f2 !important;
+    border: 1px solid #d6cfc3 !important;
+    color: #2c2a26 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 13px !important;
+  }
+  .leaflet-popup-tip { background: #faf7f2 !important; }
+  .popup-name { font-weight: 600; font-size: 13px; color: #008a6e; margin-bottom: 4px; }
+  .popup-row { color: #7a7268; font-size: 11px; margin-bottom: 2px; }
+  .popup-row span { color: #2c2a26; }
+  .popup-coords { font-family: 'JetBrains Mono'; font-size: 10px; color: #8b949e; margin-top: 6px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* LOADING */
+  #loading {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(245,240,232,0.88);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 768px) {
+    .body-split { grid-template-columns: 1fr; grid-template-rows: 50vh 1fr; height: auto; }
+    .table-panel { border-left: none; border-top: 1px solid var(--border); height: 380px; }
+    header span.sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loading">
+  <div class="spinner"></div>
+  <span style="color:var(--muted);font-size:13px;">Procesando archivo...</span>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-badge">ELHYAI</div>
+  <h1>Timbradas Mobile — Mapa de Cobradores</h1>
+  <span class="sub" id="filename-label">Sin archivo cargado</span>
+</header>
+
+<!-- UPLOAD ZONE -->
+<div id="upload-zone">
+  <div class="drop-box" id="drop-box">
+    <div class="drop-icon">📍</div>
+    <h2>Subir archivo de Timbradas</h2>
+    <p>Arrastra tu Excel aquí o haz clic para seleccionarlo.<br>Columnas requeridas: Usuario, Hora, Latitud, Longitud</p>
+    <label class="btn-upload" for="file-input">Seleccionar Excel</label>
+  </div>
+  <input type="file" id="file-input" accept=".xlsx,.xls,.csv"/>
+</div>
+
+<!-- DASHBOARD (hidden initially) -->
+<div id="dashboard">
+  <!-- KPI BAR -->
+  <div class="kpi-bar">
+    <div class="kpi"><div class="val" id="kpi-total">0</div><div class="lbl">Registros totales</div></div>
+    <div class="kpi"><div class="val" id="kpi-cobradores">0</div><div class="lbl">Cobradores</div></div>
+    <div class="kpi"><div class="val" id="kpi-fechas">0</div><div class="lbl">Días de datos</div></div>
+    <div class="kpi"><div class="val" id="kpi-ubicaciones">0</div><div class="lbl">Ubicaciones únicas</div></div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <div class="filter-group">
+      <label>Cobrador</label>
+      <select id="f-cobrador"><option value="">Todos</option></select>
+    </div>
+    <div class="filter-group">
+      <label>Fecha</label>
+      <select id="f-fecha"><option value="">Todas</option></select>
+    </div>
+    <div class="filter-group">
+      <label>Razón / Evento</label>
+      <select id="f-razon"><option value="">Todos</option></select>
+    </div>
+    <button class="btn-reset" onclick="resetFilters()">↺ Limpiar filtros</button>
+    <button class="btn-reset" onclick="document.getElementById('file-input').click()" style="margin-left:auto;border-color:var(--accent2);color:var(--accent2)">📂 Nuevo archivo</button>
+  </div>
+
+  <!-- BODY SPLIT: MAP + TABLE -->
+  <div class="body-split">
+    <div id="map"></div>
+    <div class="table-panel">
+      <div class="table-panel-header">
+        <span>Registros</span>
+        <span class="count-badge" id="count-label">0</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Cobrador</th>
+              <th>Fecha / Hora</th>
+              <th>Razón</th>
+              <th>Coords</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── GLOBALS ───────────────────────────────────────────────
+let allData = [];
+let filteredData = [];
+let map = null;
+let markers = [];
+let markerLayer = null;
+
+// ─── EXCEL SERIAL DATE → Date ──────────────────────────────
+function excelSerialToDate(serial) {
+  // Excel serial: days since Jan 1 1900 (with the 1900 leap bug)
+  const utc_days  = Math.floor(serial - 25569);
+  const utc_value = utc_days * 86400;
+  const date_info = new Date(utc_value * 1000);
+  // time fraction
+  const fraction = serial - Math.floor(serial);
+  const total_seconds = Math.round(fraction * 86400);
+  const h = Math.floor(total_seconds / 3600);
+  const m = Math.floor((total_seconds % 3600) / 60);
+  const s = total_seconds % 60;
+  return {
+    date: date_info,
+    dateStr: date_info.toLocaleDateString('es-EC', {year:'2-digit', month:'2-digit', day:'2-digit'}),
+    timeStr: String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0'),
+    fullStr: date_info.toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'}) + ' ' +
+             String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0')
+  };
+}
+
+// ─── PARSE EXCEL ───────────────────────────────────────────
+function parseWorkbook(wb) {
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const raw = XLSX.utils.sheet_to_json(sheet, {defval: ''});
+
+  const rows = raw.map((r, i) => {
+    // Try common column name variants
+    const usuario = r['Usuario'] || r['USUARIO'] || r['usuario'] || '';
+    const horaRaw = r['Hora'] || r['HORA'] || r['hora'] || r['Timestamp'] || '';
+    const lat     = parseFloat(r['Latitud'] || r['LATITUD'] || r['lat'] || 0);
+    const lon     = parseFloat(r['Longitud'] || r['LONGITUD'] || r['lon'] || 0);
+    const dir     = r['Dirección'] || r['Direccion'] || r['DIRECCION'] || r['Dirección'] || '';
+    const razon   = r['Razón'] || r['Razon'] || r['RAZON'] || r['Reason'] || '';
+    const perimetro = r['Perímetro'] || r['Perimetro'] || r['PERIMETRO'] || '';
+    const enPerim = r['En Perímetro'] || r['En Perimetro'] || '';
+    const aprobado = r['Aprobado'] || '';
+
+    // Parse name/code
+    const match = usuario.match(/^(.+?)\s*\[([^\]]+)\]$/);
+    const nombre = match ? match[1].trim() : usuario;
+    const codigo = match ? match[2].trim() : '';
+    // First name only for brevity
+    const firstName = nombre.split(' ').slice(0,2).join(' ');
+
+    // Parse time — soporta datetime nativo Excel (Date JS), número serial, y string ISO
+    let dt = null;
+    const buildDt = (d) => {
+      const pad = n => String(n).padStart(2,'0');
+      return {
+        date: d,
+        dateStr: pad(d.getDate()) + '/' + pad(d.getMonth()+1) + '/' + String(d.getFullYear()).slice(-2),
+        timeStr: pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()),
+        fullStr: pad(d.getDate()) + '/' + pad(d.getMonth()+1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
+      };
+    };
+    if (horaRaw instanceof Date && !isNaN(horaRaw)) {
+      dt = buildDt(horaRaw);
+    } else if (typeof horaRaw === 'number') {
+      dt = excelSerialToDate(horaRaw);
+    } else if (typeof horaRaw === 'string' && horaRaw) {
+      const d = new Date(horaRaw);
+      if (!isNaN(d)) dt = buildDt(d);
+    }
+
+    return { id: i, nombre, firstName, codigo, dt, lat, lon, dir, razon, perimetro, enPerim, aprobado };
+  }).filter(r => !isNaN(r.lat) && !isNaN(r.lon) && r.lat !== 0 && r.lon !== 0);
+
+  return rows;
+}
+
+// ─── POPULATE FILTERS ──────────────────────────────────────
+function populateFilters(data) {
+  const cobradores = [...new Set(data.map(r => r.nombre))].sort();
+  const fechas = [...new Set(data.map(r => r.dt?.dateStr).filter(Boolean))].sort();
+  const razones = [...new Set(data.map(r => r.razon).filter(Boolean))].sort();
+
+  const fc = document.getElementById('f-cobrador');
+  fc.innerHTML = '<option value="">Todos los cobradores</option>';
+  cobradores.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; fc.appendChild(o); });
+
+  const ff = document.getElementById('f-fecha');
+  ff.innerHTML = '<option value="">Todas las fechas</option>';
+  fechas.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; ff.appendChild(o); });
+
+  const fr = document.getElementById('f-razon');
+  fr.innerHTML = '<option value="">Todos los eventos</option>';
+  razones.forEach(r => { const o = document.createElement('option'); o.value = r; o.textContent = r; fr.appendChild(o); });
+}
+
+// ─── APPLY FILTERS ─────────────────────────────────────────
+function applyFilters() {
+  const cob  = document.getElementById('f-cobrador').value;
+  const fecha= document.getElementById('f-fecha').value;
+  const razon= document.getElementById('f-razon').value;
+
+  filteredData = allData.filter(r => {
+    if (cob   && r.nombre !== cob) return false;
+    if (fecha  && r.dt?.dateStr !== fecha) return false;
+    if (razon  && r.razon !== razon) return false;
+    return true;
+  });
+
+  renderTable(filteredData);
+  renderMarkers(filteredData);
+}
+
+function resetFilters() {
+  document.getElementById('f-cobrador').value = '';
+  document.getElementById('f-fecha').value = '';
+  document.getElementById('f-razon').value = '';
+  applyFilters();
+}
+
+// ─── RENDER TABLE ──────────────────────────────────────────
+function renderTable(data) {
+  const tbody = document.getElementById('table-body');
+  document.getElementById('count-label').textContent = data.length;
+
+  tbody.innerHTML = data.map(r => {
+    const razonClass = r.razon.toLowerCase().includes('salida') ? 'salida' : r.razon.toLowerCase().includes('ingreso') || r.razon.toLowerCase().includes('entrada') ? 'ingreso' : '';
+    return `<tr onclick="focusMarker(${r.id})" data-id="${r.id}">
+      <td class="name-cell">
+        ${r.firstName}
+        <div class="emp-code">[${r.codigo}]</div>
+      </td>
+      <td class="time-cell">
+        ${r.dt ? r.dt.dateStr + '<br>' + r.dt.timeStr : '—'}
+      </td>
+      <td>
+        ${r.razon ? `<span class="razon-badge ${razonClass}">${r.razon}</span>` : '<span style="color:var(--muted)">—</span>'}
+      </td>
+      <td class="coord-cell">${r.lat.toFixed(4)}<br>${r.lon.toFixed(4)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── COLOR PER COBRADOR ────────────────────────────────────
+const colorPalette = ['#00d4aa','#3b82f6','#f59e0b','#a78bfa','#fb7185','#34d399','#f97316','#60a5fa','#e879f9','#fcd34d'];
+let cobradorColors = {};
+
+function getColor(nombre) {
+  if (!cobradorColors[nombre]) {
+    const idx = Object.keys(cobradorColors).length % colorPalette.length;
+    cobradorColors[nombre] = colorPalette[idx];
+  }
+  return cobradorColors[nombre];
+}
+
+// ─── RENDER MARKERS ────────────────────────────────────────
+function renderMarkers(data) {
+  if (!map) return;
+  if (markerLayer) { map.removeLayer(markerLayer); }
+  markers = [];
+  markerLayer = L.layerGroup().addTo(map);
+
+  data.forEach(r => {
+    const color = getColor(r.nombre);
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        background:${color};
+        border:2px solid #fff;
+        border-radius:50%;
+        width:13px;height:13px;
+        box-shadow:0 0 8px ${color}99;
+      "></div>`,
+      iconSize: [13,13],
+      iconAnchor: [6,6],
+      popupAnchor: [0,-8]
+    });
+
+    const marker = L.marker([r.lat, r.lon], {icon})
+      .bindPopup(`
+        <div class="popup-name">${r.nombre}</div>
+        <div class="popup-row">Código: <span>${r.codigo}</span></div>
+        <div class="popup-row">Fecha: <span>${r.dt ? r.dt.fullStr : '—'}</span></div>
+        <div class="popup-row">Evento: <span>${r.razon || '—'}</span></div>
+        <div class="popup-row">Dirección: <span style="font-size:10px">${r.dir || '—'}</span></div>
+        <div class="popup-row">Perímetro: <span>${r.perimetro || '—'}</span></div>
+        <div class="popup-coords">📍 ${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}</div>
+      `);
+    marker._dataId = r.id;
+    markers.push(marker);
+    markerLayer.addLayer(marker);
+  });
+
+  // Fit bounds
+  if (data.length > 0) {
+    const lats = data.map(r => r.lat);
+    const lons = data.map(r => r.lon);
+    const bounds = [[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]];
+    map.fitBounds(bounds, {padding:[30,30]});
+  }
+}
+
+// ─── FOCUS MARKER ──────────────────────────────────────────
+function focusMarker(id) {
+  // Highlight row
+  document.querySelectorAll('tbody tr').forEach(tr => tr.classList.remove('active-row'));
+  const row = document.querySelector(`tbody tr[data-id="${id}"]`);
+  if (row) { row.classList.add('active-row'); row.scrollIntoView({block:'nearest'}); }
+
+  // Open popup on map
+  const marker = markers.find(m => m._dataId === id);
+  if (marker) {
+    map.setView(marker.getLatLng(), Math.max(map.getZoom(), 14), {animate:true});
+    marker.openPopup();
+  }
+}
+
+// ─── UPDATE KPIs ───────────────────────────────────────────
+function updateKPIs(data) {
+  document.getElementById('kpi-total').textContent = data.length;
+  document.getElementById('kpi-cobradores').textContent = new Set(data.map(r => r.nombre)).size;
+  document.getElementById('kpi-fechas').textContent = new Set(data.map(r => r.dt?.dateStr).filter(Boolean)).size;
+  const uniq = new Set(data.map(r => r.lat.toFixed(3)+','+r.lon.toFixed(3)));
+  document.getElementById('kpi-ubicaciones').textContent = uniq.size;
+}
+
+// ─── INIT MAP ──────────────────────────────────────────────
+function initMap() {
+  if (map) return;
+  map = L.map('map', {
+    center: [-2.15, -79.5],
+    zoom: 10,
+    zoomControl: true,
+    attributionControl: false
+  });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    subdomains: 'abcd'
+  }).addTo(map);
+}
+
+// ─── LOAD FILE ─────────────────────────────────────────────
+function loadFile(file) {
+  document.getElementById('loading').style.display = 'flex';
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type: 'array', cellDates: true});
+      allData = parseWorkbook(wb);
+      filteredData = [...allData];
+
+      cobradorColors = {};
+      document.getElementById('filename-label').textContent = file.name + ' · ' + allData.length + ' registros';
+
+      populateFilters(allData);
+      updateKPIs(allData);
+
+      // Show dashboard
+      document.getElementById('upload-zone').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+
+      setTimeout(() => {
+        initMap();
+        renderTable(filteredData);
+        renderMarkers(filteredData);
+        document.getElementById('loading').style.display = 'none';
+      }, 100);
+    } catch(err) {
+      alert('Error al leer el archivo: ' + err.message);
+      document.getElementById('loading').style.display = 'none';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ─── EVENTS ────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+const dropBox = document.getElementById('drop-box');
+dropBox.addEventListener('dragover', e => { e.preventDefault(); dropBox.classList.add('over'); });
+dropBox.addEventListener('dragleave', () => dropBox.classList.remove('over'));
+dropBox.addEventListener('drop', e => {
+  e.preventDefault();
+  dropBox.classList.remove('over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('f-cobrador').addEventListener('change', applyFilters);
+document.getElementById('f-fecha').addEventListener('change', applyFilters);
+document.getElementById('f-razon').addEventListener('change', applyFilters);
+</script>
+</body>
+</html>
